@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {Suspense,useMemo,useRef,useState} from 'react'
-import {useFrame} from '@react-three/fiber'
+import {useFrame,useThree} from '@react-three/fiber'
 import {useGLTF,useTexture,AdaptiveDpr} from '@react-three/drei'
 import portico from './atelier.glb?url'
 const files=import.meta.glob<string>(['./*.webp','!./garden.webp','!./mandap.webp'],{eager:true,import:'default'})
@@ -166,8 +166,26 @@ function Panel({name,w,h,y=0}:{name:string,w:number,h:number,y?:number}){
 function Destination({i}:{i:number}){
  const n=stages[i],a=yaw(n)+angle[i],dist=i===3?23:11
  const p=floor(n).add(new T.Vector3(-Math.sin(a),0,-Math.cos(a)).multiplyScalar(dist))
- const map=tex(useTexture(art(photos[i])))
+ const portrait=useThree(state=>i===1&&state.size.width/state.size.height<.82)
+ const map=tex(useTexture(art(portrait?'premiere-mobile':photos[i])))
  const geo=useMemo(()=>{
+ if(portrait){
+ // Project the lower carpet onto the floor along rays from the ceremony viewpoint.
+ const eye=at(n).y+.1*Math.sin(n*.12), tilt=.184
+ const h=15.6,w=h*941/1672
+ const mesh=new T.PlaneGeometry(w,h,64,112),v=mesh.attributes.position
+ for(let j=0;j<v.count;j++){
+ const x=v.getX(j),y=v.getY(j)
+ // Extend the outer wings and carpet beyond the visible portrait frame.
+ const outer=Math.sign(x)*Math.pow(Math.abs(x)*2/w,18)*3.6
+ const rise=dist*Math.sin(tilt)+y*Math.cos(tilt)
+ const run=dist*Math.cos(tilt)-y*Math.sin(tilt)
+ const t=rise<0?Math.min(1,(eye-.055)/-rise):1
+ v.setXYZ(j,x*t+outer,eye+rise*t,dist-run*t)
+ }
+ mesh.computeVertexNormals()
+ return mesh
+ }
  const w=i===3?49:24,h=w/1.777
  const g=new T.PlaneGeometry(w,h,64,32),v=g.attributes.position,rgba=[]
  for(let j=0;j<v.count;j++){
@@ -175,10 +193,10 @@ function Destination({i}:{i:number}){
  rgba.push(1,1,1,smooth(w/2-Math.abs(x),0,w*.065)*smooth(h/2-v.getY(j),0,.96))
  v.setXYZ(j,x,Math.max(y,.045),x*x*.009+Math.max(0,-y)*2.6)}
  g.setAttribute("color",new T.Float32BufferAttribute(rgba,4));g.computeVertexNormals();return g
- },[i])
+ },[i,portrait])
  const layer=useRef<T.MeshBasicMaterial>(null!)
  useFrame(()=>{layer.current.opacity=i===3?1:1-smooth(Math.abs(n-motion.s),19,34)})
- return <mesh position={p} rotation-y={a} geometry={geo}><meshBasicMaterial ref={layer} transparent vertexColors alphaTest={.01} map={map} toneMapped={false}/></mesh>
+ return <mesh position={p} rotation-y={a} geometry={geo}><meshBasicMaterial ref={layer} transparent vertexColors={!portrait} alphaTest={.01} map={map} toneMapped={false}/></mesh>
 }
 function Portal({s,name,w,h}:{s:number,name:string,w:number,h:number}){
  return <group position={floor(s)} rotation-y={yaw(s)}><Panel name={name} w={w} h={h}/></group>
@@ -238,7 +256,14 @@ export function Venue(){
  for(let i=0;i<4;i++){
  const delta=s-stages[i]
  const f=smooth(delta,i===3?-23:-21,-1.5)*(1-smooth(delta,1.5,19))
- theta+=(yaw(stages[i])+angle[i]-theta)*f
+ let facing=yaw(stages[i])+angle[i]
+ if(i===1 && camera instanceof T.PerspectiveCamera && camera.aspect<.82){
+ const center=at(S)
+ a.lerp(center,.89*(1-smooth(Math.abs(delta),4,14)))
+ const target=Math.atan2(a.x-center.x+11*Math.sin(facing),a.z-center.z+11*Math.cos(facing))
+ facing+=Math.atan2(Math.sin(target-facing),Math.cos(target-facing))*(1-smooth(Math.abs(delta),4,13))
+ }
+ theta+=(facing-theta)*f
  pitch+=(i===3?.21:.14)*f
  }
  camera.position.copy(a)
@@ -272,4 +297,3 @@ export function Venue(){
  </group>)}
  </>
 }
-

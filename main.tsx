@@ -33,6 +33,7 @@ function Lite(){
  const ref=useRef<HTMLCanvasElement>(null!)
  useEffect(()=>{
  const images=['door','passage','jalsa','premiere','vrindavan','vows','sky','sky'].map(n=>{const img=new Image;img.src=art(n);return img})
+ const portrait=new Image;portrait.src=art('premiere-mobile')
  const gate=new Image;gate.src=art('royal')
  const c=ref.current!,ctx=c.getContext('2d')!
  let id=0,last=performance.now()
@@ -41,11 +42,12 @@ function Lite(){
  const w=c.width=innerWidth,h=c.height=innerHeight,s=motion.s,a=at(s),b=at(s+4),angle=Math.atan2(b.x-a.x,a.z-b.z)
  const i=Math.min(5,Math.floor(motion.p)),f=motion.p-i
  for(let j=i;j<=i+1;j++){
- const img=images[j]
+ const img=j===3&&w/h<.82?portrait:images[j]
  if(img.naturalWidth){
- const depth=Math.max(w/h,1.777)*h*(1+(motion.p-j)*.12)
+ const ratio=img.naturalWidth/img.naturalHeight
+ const depth=Math.max(w/h,ratio)*h*(1+(motion.p-j)*.12)
  ctx.globalAlpha=j===i?1:f
- ctx.drawImage(img,(w-depth)*.5,(h-depth/1.777)*.5,depth,depth/1.777)
+ ctx.drawImage(img,(w-depth)*.5,(h-depth/ratio)*.5,depth,depth/ratio)
  }}
  ctx.globalAlpha=1
  if(motion.p<.8&&gate.naturalWidth){

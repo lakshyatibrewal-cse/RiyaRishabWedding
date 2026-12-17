@@ -151,3 +151,5 @@ button,a{touch-action:manipulation}
  .stops{grid-template-columns:1fr 1fr;column-gap:10px}
  .stops button{font-size:16px;min-height:44px}
 }
+
+@media (max-width: 760px) and (orientation:portrait){.copy.c3 h1{font-size:min(9.4vw,6.5svh);text-wrap:balance}}
