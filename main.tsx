@@ -70,11 +70,21 @@ function App(){
  function go(i:number){toggle(false);scrollTo(0,(document.documentElement.scrollHeight-innerHeight)*i/6)}
  function showReply(i:number){
  motion.paused=!!i
- if(i){motion.goal=motion.p;scrollTo(0,motion.p*(document.documentElement.scrollHeight-innerHeight)/6)}
+ if(i){toggle(false);motion.goal=motion.p;scrollTo(0,motion.p*(document.documentElement.scrollHeight-innerHeight)/6)}
  document.body.style.overflow=i?'hidden':''
  open(i)
  }
  useEffect(()=>{
+ const phone=matchMedia('(max-width: 760px), (pointer: coarse)')
+ let width=innerWidth
+ function reframe(){
+ if(!phone.matches || innerWidth===width || motion.paused)return
+ width=innerWidth
+ const progress=motion.goal
+ ScrollTrigger.refresh()
+ scrollTo(0,progress*(document.documentElement.scrollHeight-innerHeight)/6)
+ }
+ addEventListener('resize',reframe)
  const st=ScrollTrigger.create({start:0,end:'max',onUpdate:t=>{if(!motion.paused)motion.goal=t.progress*6}})
  motion.goal=st.progress*6
  motion.update=()=>{
@@ -84,12 +94,12 @@ function App(){
  bar.current.style.transform='scaleX('+motion.s/end+')'
  const a=Math.min(1,Math.max(0,(.42-Math.abs(f))*6))
  text.current.style.opacity=String(a)
- text.current.style.transform='scale('+(1+f*.39)+')'
+ text.current.style.transform='scale('+(1+f*(innerWidth<760?.18:.39))+')'
  text.current.inert=a<.4
  }
  const key=(e:KeyboardEvent)=>{if(e.key==='Escape'){toggle(false);showReply(0)}}
  addEventListener('keydown',key)
- return ()=>{st.kill();removeEventListener('keydown',key)}
+ return ()=>{removeEventListener("resize",reframe);st.kill();removeEventListener('keydown',key)}
  },[])
  return <main className="fixed inset-0 overflow-hidden">
  {lite?<Lite/>:<Canvas shadows={innerWidth>760} performance={{min:.72}} camera={{fov:55,near:.08,far:108,position:[0,1.7,0]}} dpr={[1,innerWidth<780?1:1.35]} gl={{antialias:true}} onCreated={({gl})=>gl.domElement.addEventListener('webglcontextlost',()=>fallback(true))}><Suspense fallback={null}><Venue/></Suspense></Canvas>}
@@ -100,12 +110,12 @@ function App(){
  <h1>{titles[index]}</h1><p>{code[index]}</p>
  {index===1&&<div className="location">Rupasi Rupnarayan Kuthi<a className="pill" href={'https://www.bing.com/maps/directions?ty=0&v=2&sV=1&rtp=%7Epos.22.43507194519043_87.89797973632812__Rupasi%2520Rupnarayan%2520Kuthi_&cp=22.436601%7E87.897047&lvl=16.6&style=r'} target="_blank" rel="noopener noreferrer">Get directions ↗</a></div>}
  </div>
- <header><button className="logo" onClick={()=>go(0)}>R&amp;R</button>
+ <header><button className="logo" aria-label="Royal entrance" onClick={()=>go(0)}>R&amp;R</button>
  <div className="flex items-center gap-2"><Music/><button className="pill" onClick={()=>showReply(-1)}>RSVP</button><button className="pill" aria-expanded={map} onClick={()=>toggle(!map)}>{map?'Close':'Venue map'}</button></div></header>
  <footer><div><small>0{index+1} / 07</small><div>{names[index]}</div></div>
- <button className="advance" onClick={()=>go((index+1)%7)}>{index===6?'Begin again':index===0?'Scroll to enter':'Continue'}<b>{index===6?'↑':'↓'}</b></button>
+ <button className="advance" onClick={()=>go((index+1)%7)}>{index===6?'Begin again':index===0?<><span className="desktopHint">Scroll to enter</span><span className="phoneHint">Enter</span></>:'Continue'}<b>{index===6?'↑':'↓'}</b></button>
  <div className="flex gap-2"><button className="circle" aria-label="Previous" disabled={!index} onClick={()=>go(index-1)}>↑</button><button className="circle" aria-label="Next" disabled={index===6} onClick={()=>go(index+1)}>↓</button></div></footer>
- <nav hidden={!map}><svg viewBox="0 0 248 356"><polyline points={path} fill="none" stroke="#dbb16f" strokeWidth="2"/>
+ <nav hidden={!map} aria-label="Venue map"><div className="stops">{names.map((name,i)=><button key={name} aria-current={i===index?"step":undefined} onClick={()=>go(i)}><span>0{i+1}</span>{name}</button>)}</div><svg viewBox="0 0 248 356"><polyline points={path} fill="none" stroke="#dbb16f" strokeWidth="2"/>
  {stops.map((s,i)=>{const [x,y]=point(s);return <g key={i} onClick={()=>go(i)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter')go(i)}}><circle cx={x} cy={y} r="5" fill="#fed79c"/><text x={x+14} y={y+4}>{names[i]}</text></g>})}
  <circle ref={marker} r="9" fill="#fa6363" stroke="white" pointerEvents="none"/></svg></nav>
  <div ref={bar} className="absolute bottom-0 h-1 w-full origin-left bg-amber-200"/>
