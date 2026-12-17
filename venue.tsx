@@ -135,7 +135,7 @@ function world(nodes:Record<string,T.Object3D>,stone:T.Material,marble:T.MeshSta
  const rope=new T.Mesh(new T.TubeGeometry(curve,12,.034,6),silk)
  rope.userData.s=s;root.add(rope)}
  }
- if((s%5===0||ceremony)&&s<W+10){
+ if((s%5===0||ceremony)&&s<W+1){
  const x=k*(cinema?3.2:2.83),size=.52+.18*Math.sin(s)
  inst(s,'Lamp',gold,x,size);inst(s,'Glass',light,x,size)
  put(s,'aura',plane,glow,pos(s,x,size*.57),yaw(s),size*2)
@@ -161,21 +161,37 @@ function world(nodes:Record<string,T.Object3D>,stone:T.Material,marble:T.MeshSta
 function Panel({name,w,h,y=0}:{name:string,w:number,h:number,y?:number}){
  const sheet=useTexture(art(name==='flowers'?'events':name))
  const map=useMemo(()=>{const t=tex(sheet.clone());if(name==='flowers'){t.offset.y=.67;t.repeat.y=.326}t.needsUpdate=true;return t},[sheet])
- return <mesh position-y={y+h/2}><planeGeometry args={[w,h]}/><meshBasicMaterial map={map} alphaTest={.39} toneMapped={false}/></mesh>
+ const geometry=useMemo(()=>{
+ const g=new T.PlaneGeometry(w,h,8,48)
+ if(name==='royal-mobile'){
+ const v=g.attributes.position
+ for(let i=0;i<v.count;i++){
+ const t=v.getY(i)/h+.5
+ v.setX(i,v.getX(i)*(.87+.29*t))
+ v.setY(i,v.getY(i)+1.9*Math.pow(t,10))
+ }}
+ return g
+ },[w,h,name])
+ return <mesh position-y={y+h/2} geometry={geometry}><meshBasicMaterial map={map} alphaTest={.39} toneMapped={false}/></mesh>
 }
 function Destination({i}:{i:number}){
  const n=stages[i],a=yaw(n)+angle[i],dist=i===3?23:11
  const p=floor(n).add(new T.Vector3(-Math.sin(a),0,-Math.cos(a)).multiplyScalar(dist))
- const portrait=useThree(state=>i===1&&state.size.width/state.size.height<.82)
- const map=tex(useTexture(art(portrait?'premiere-mobile':photos[i])))
+ const aspect=useThree(state=>state.size.width/state.size.height)
+ const portrait=aspect<.82
+ const map=tex(useTexture(art(photos[i]+(portrait?'-mobile':''))))
  const geo=useMemo(()=>{
  if(portrait){
  // Project the lower carpet onto the floor along rays from the ceremony viewpoint.
- const eye=at(n).y+.1*Math.sin(n*.12), tilt=.184
- const h=15.6,w=h*941/1672
+ const eye=at(n).y, tilt=i===3?.254:.184
+ const fov=55+14*Math.min(1,1.35-aspect)
+ const visibleHeight=2*dist*Math.tan(fov*Math.PI/360)
+ // Fit the important horizontal composition even on tall phones.
+ const w=visibleHeight*Math.min(.61,aspect*1.025),h=w*1672/941
  const mesh=new T.PlaneGeometry(w,h,64,112),v=mesh.attributes.position
  for(let j=0;j<v.count;j++){
- const x=v.getX(j),y=v.getY(j)
+ const x=v.getX(j),base=v.getY(j)
+ const y=base+Math.sign(base)*Math.pow(2*Math.abs(base)/h,6)*Math.max(.14*dist,(visibleHeight-h)*.65)
  // Extend the outer wings and carpet beyond the visible portrait frame.
  const outer=Math.sign(x)*Math.pow(Math.abs(x)*2/w,18)*3.6
  const rise=dist*Math.sin(tilt)+y*Math.cos(tilt)
@@ -193,22 +209,26 @@ function Destination({i}:{i:number}){
  rgba.push(1,1,1,smooth(w/2-Math.abs(x),0,w*.065)*smooth(h/2-v.getY(j),0,.96))
  v.setXYZ(j,x,Math.max(y,.045),x*x*.009+Math.max(0,-y)*2.6)}
  g.setAttribute("color",new T.Float32BufferAttribute(rgba,4));g.computeVertexNormals();return g
- },[i,portrait])
+ },[i,portrait,aspect])
  const layer=useRef<T.MeshBasicMaterial>(null!)
  useFrame(()=>{layer.current.opacity=i===3?1:1-smooth(Math.abs(n-motion.s),19,34)})
  return <mesh position={p} rotation-y={a} geometry={geo}><meshBasicMaterial ref={layer} transparent vertexColors={!portrait} alphaTest={.01} map={map} toneMapped={false}/></mesh>
 }
 function Portal({s,name,w,h}:{s:number,name:string,w:number,h:number}){
+ const ratio=useThree(state=>state.size.width/state.size.height)
+ if(s===8&&ratio<.82)return <group position={[.06,0,-8]}><Panel name="royal-mobile" w={Math.max(6.5,ratio*14.3)} h={10.1}/></group>
  return <group position={floor(s)} rotation-y={yaw(s)}><Panel name={name} w={w} h={h}/></group>
 }
 function Doors(){
+ const ratio=useThree(state=>state.size.width/state.size.height)
+ const single=ratio<.82?Math.max(6.5,ratio*14.3)*.315:4.46
  const wood=useSurface('door')
  const pair=useRef<T.Group>(null!)
  useFrame(()=>{pair.current.children.forEach((g,i)=>g.rotation.y=(1-2*i)*1.53*smooth(motion.s,0,5))})
  return <group position-z={-8.25} ref={pair}>{[-1,1].map((k,i)=>{
- const g=new T.PlaneGeometry(4.5,8.6),uv=g.attributes.uv
+ const g=new T.PlaneGeometry(single+.012,8.6),uv=g.attributes.uv
  for(let j=0;j<uv.count;j++)uv.setX(j,uv.getX(j)*.5+i*.5)
- return <group key={k} position-x={k*4.2}><mesh geometry={g} material={wood} position={[-k*2.24,4.3,0]}/></group>})}</group>
+ return <group key={k} position-x={k*single}><mesh geometry={g} material={wood} position={[-k*single/2,4.3,0]}/></group>})}</group>
 }
 const portals:[number,string,number,number][]=[
  [8,'royal',19.4,9.1],[C-32,'flowers',18,8.4],
@@ -252,15 +272,16 @@ export function Venue(){
  const fov=55+Math.max(0,Math.min(1,1.35-camera.aspect))*14
  if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix()}}
  a.y+=.1*Math.sin(s*.12)
- let theta=Math.atan2(a.x-b.x,a.z-b.z),pitch=.044+.18*(1-smooth(s,0,6))
+ let theta=Math.atan2(a.x-b.x,a.z-b.z),pitch=.044+(camera instanceof T.PerspectiveCamera&&camera.aspect<.82?.213:.18)*(1-smooth(s,0,6))
+ if(camera instanceof T.PerspectiveCamera && camera.aspect<.82)theta*=smooth(s,0,7)
  for(let i=0;i<4;i++){
  const delta=s-stages[i]
  const f=smooth(delta,i===3?-23:-21,-1.5)*(1-smooth(delta,1.5,19))
  let facing=yaw(stages[i])+angle[i]
- if(i===1 && camera instanceof T.PerspectiveCamera && camera.aspect<.82){
- const center=at(S)
- a.lerp(center,.89*(1-smooth(Math.abs(delta),4,14)))
- const target=Math.atan2(a.x-center.x+11*Math.sin(facing),a.z-center.z+11*Math.cos(facing))
+ if(camera instanceof T.PerspectiveCamera && camera.aspect<.82){
+ const center=at(stages[i]),distance=i===3?23:11
+ a.lerp(center,i===3?.8*(1-smooth(Math.abs(delta),4,18)):.89*(1-smooth(Math.abs(delta),4,14)))
+ const target=Math.atan2(a.x-center.x+distance*Math.sin(facing),a.z-center.z+distance*Math.cos(facing))
  facing+=Math.atan2(Math.sin(target-facing),Math.cos(target-facing))*(1-smooth(Math.abs(delta),4,13))
  }
  theta+=(facing-theta)*f

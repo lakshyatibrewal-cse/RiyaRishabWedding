@@ -33,7 +33,8 @@ function Lite(){
  const ref=useRef<HTMLCanvasElement>(null!)
  useEffect(()=>{
  const images=['door','passage','jalsa','premiere','vrindavan','vows','sky','sky'].map(n=>{const img=new Image;img.src=art(n);return img})
- const portrait=new Image;portrait.src=art('premiere-mobile')
+ const portraits=['jalsa','premiere','vrindavan','vows'].map(n=>{const img=new Image;img.src=art(n+'-mobile');return img})
+ const narrowGate=new Image;narrowGate.src=art('royal-mobile')
  const gate=new Image;gate.src=art('royal')
  const c=ref.current!,ctx=c.getContext('2d')!
  let id=0,last=performance.now()
@@ -42,7 +43,7 @@ function Lite(){
  const w=c.width=innerWidth,h=c.height=innerHeight,s=motion.s,a=at(s),b=at(s+4),angle=Math.atan2(b.x-a.x,a.z-b.z)
  const i=Math.min(5,Math.floor(motion.p)),f=motion.p-i
  for(let j=i;j<=i+1;j++){
- const img=j===3&&w/h<.82?portrait:images[j]
+ const img=j>=2&&j<=5&&w/h<.82?portraits[j-2]:images[j]
  if(img.naturalWidth){
  const ratio=img.naturalWidth/img.naturalHeight
  const depth=Math.max(w/h,ratio)*h*(1+(motion.p-j)*.12)
@@ -52,7 +53,7 @@ function Lite(){
  ctx.globalAlpha=1
  if(motion.p<.8&&gate.naturalWidth){
  const size=h/(1-motion.p)
- ctx.drawImage(gate,(w-1.99*size)/2,(h-size)/2,1.99*size,size)}
+ const width=w/h<.82?w/(1-motion.p):1.99*size;ctx.drawImage(w/h<.82?narrowGate:gate,(w-width)/2,(h-size)/2,width,size)}
  id=requestAnimationFrame(draw)}
  draw(last);return ()=>cancelAnimationFrame(id)
  },[])
